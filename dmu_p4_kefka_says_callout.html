@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raid Callout Tool</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #12121e;
+            color: #dde;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            padding: 12px 14px;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #c8b87f;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .reset-btn {
+            display: block;
+            margin: 12px auto 0;
+            background: #1e1e2e;
+            color: #888;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 7px 28px;
+            cursor: pointer;
+            font-size: 0.85em;
+            transition: background 0.15s, color 0.15s;
+        }
+        .reset-btn:hover { background: #2a2a3e; color: #bbb; }
+
+        .section-title {
+            color: #c8b87f;
+            font-size: 0.7em;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #1e1e30;
+        }
+
+        .cards-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .cast-card {
+            background: #191926;
+            border: 1px solid #26263a;
+            border-radius: 8px;
+            padding: 6px 10px;
+            min-width: 148px;
+        }
+        .cast-card.ignored { opacity: 0.3; }
+
+        .cast-label {
+            font-size: 0.78em;
+            color: #8899aa;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .btn-pair { display: flex; gap: 6px; }
+
+        .group-row { margin-bottom: 4px; }
+        .group-row:last-child { margin-bottom: 0; }
+        .group-sublabel {
+            font-size: 0.68em;
+            color: #445566;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 9px 0;
+            border: 2px solid transparent;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.82em;
+            font-weight: bold;
+            transition: all 0.12s;
+        }
+
+        .btn-real { background: #1c3326; color: #4d9a6e; border-color: #1c3326; }
+        .btn-real:hover { background: #22402e; }
+        .btn-real.selected { background: #1a6b3a; border-color: #2daa58; color: #7dffaa; }
+
+        .btn-fake { background: #331c1c; color: #bb5555; border-color: #331c1c; }
+        .btn-fake:hover { background: #401c1c; }
+        .btn-fake.selected { background: #7a1a1a; border-color: #cc3333; color: #ff8888; }
+
+        .btn-water { background: #1a2640; color: #5580bb; border-color: #1a2640; }
+        .btn-water:hover { background: #1e2e4a; }
+        .btn-water.selected { background: #1a4a90; border-color: #4488dd; color: #88bbff; }
+
+        .btn-fire { background: #301a0a; color: #bb6622; border-color: #301a0a; }
+        .btn-fire:hover { background: #3a2010; }
+        .btn-fire.selected { background: #8a3010; border-color: #dd6622; color: #ffaa55; }
+
+        .btn-toggle { background: #1e1e2e; color: #5a6070; border-color: #1e1e2e; }
+        .btn-toggle:hover { background: #252535; }
+        .btn-toggle.selected { background: #2a3050; border-color: #5577aa; color: #aabbcc; }
+
+        /* Readout */
+        .readout {
+            background: #0d0d1a;
+            border: 1px solid #222238;
+            border-radius: 10px;
+            padding: 9px 14px;
+        }
+
+        .readout-title {
+            color: #c8b87f;
+            font-size: 0.7em;
+            font-weight: bold;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #1e1e30;
+        }
+
+        .step {
+            display: grid;
+            grid-template-columns: 22px 170px 1fr;
+            gap: 12px;
+            padding: 3px 2px;
+            border-bottom: 1px solid #181828;
+            align-items: center;
+        }
+        .step:last-child { border-bottom: none; }
+        .step.step-done { opacity: 0.38; }
+        .step.step-now { background: #2a2410; box-shadow: inset 3px 0 0 #ffd24d; }
+        .step.step-now .step-phase { color: #ffd24d; font-weight: bold; }
+
+        .step-num { color: #334; font-size: 0.72em; text-align: right; }
+        .step-phase { color: #55607a; font-size: 0.75em; }
+        .step-callout { font-size: 0.92em; line-height: 1.3; }
+
+        .c-neutral { color: #90aace; }
+        .c-real  { color: #52e88a; font-weight: bold; }
+        .c-fake  { color: #ff6060; font-weight: bold; }
+        .c-dim   { color: #3a3a5a; font-style: italic; }
+        .c-warn  { color: #ffd24d; font-weight: bold; letter-spacing: 0.5px; }
+
+        .pill {
+            display: inline-block;
+            padding: 1px 9px;
+            border-radius: 3px;
+            font-size: 0.82em;
+            font-weight: bold;
+            vertical-align: middle;
+        }
+        .pill-real    { background: #1a4030; color: #52e88a; }
+        .pill-fake    { background: #401a1a; color: #ff6060; }
+        .pill-pending { background: #18182a; color: #3a3a5a; }
+
+        .sep { color: #2a2a44; margin: 0 8px; }
+
+        /* "Your Bomb & Debuffs" row: My Bomb + everyone's-bombs alerts + My Debuffs input, inline */
+        .bomb-section {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .bomb-section .bomb-alert { flex: 1 1 240px; margin-bottom: 0; }
+        .bomb-section #my-cards { flex: 1 1 220px; display: flex; margin-bottom: 0; }
+        .bomb-section #my-cards .cast-card { flex: 1; min-width: 0; }
+
+        /* Acceleration Bomb alert (everyone's bombs, all-real / all-fake / mixed) */
+        .bomb-alert {
+            padding: 7px 11px;
+            border-radius: 10px;
+            border: 2px solid;
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .bomb-alert .ba-title {
+            font-size: 0.62em;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            opacity: 0.75;
+        }
+        .bomb-alert .ba-main { font-size: 1.1em; font-weight: bold; letter-spacing: 1px; }
+        .bomb-alert .ba-sub  { font-size: 0.76em; opacity: 0.9; line-height: 1.25; flex: 1; min-width: 150px; }
+
+        .bomb-alert.ba-pending { background: #15151f; border-color: #26263a; color: #55607a; }
+        .bomb-alert.ba-real    { background: #10261a; border-color: #2daa58; color: #7dffaa; }
+        .bomb-alert.ba-fake    { background: #2a1010; border-color: #cc3333; color: #ff8888; }
+        .bomb-alert.ba-mixed   { background: #2a2410; border-color: #d4a017; color: #ffd24d; }
+
+        /* ── Live Timer + controls (single row) ── */
+        .timer-section { background:#0d0d1a; border:1px solid #222238; border-radius:10px; padding:8px 10px; margin-bottom:8px; }
+        .timer-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+        .timer-btn { background:#1a6b3a; color:#7dffaa; border:1px solid #2daa58; border-radius:6px; padding:8px 16px; cursor:pointer; font-size:0.86em; font-weight:bold; transition:background 0.12s; }
+        .timer-btn:hover { background:#1f7d44; }
+        .timer-btn.stop { background:#331c1c; color:#ff8888; border-color:#cc3333; }
+        .timer-btn.stop:hover { background:#401c1c; }
+        .timer-btn.mute { background:#1e1e2e; color:#8899aa; border-color:#333; }
+        .timer-btn.mute.muted { color:#ff8888; border-color:#cc3333; }
+        .timer-clock { margin-left:auto; font-size:1.5em; font-weight:bold; color:#c8b87f; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+
+        .resync-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+        .resync-label { font-size:0.66em; color:#55607a; text-transform:uppercase; letter-spacing:1px; margin-right:2px; }
+        .resync-btn { background:#1a2640; color:#88bbff; border:1px solid #2a4a80; border-radius:5px; padding:6px 12px; cursor:pointer; font-size:0.78em; font-weight:600; }
+        .resync-btn:hover { background:#22305a; }
+        .resync-btn.nudge { background:#2a2410; color:#ffd24d; border-color:#3a3420; padding:6px 9px; }
+        .resync-btn.nudge:hover { background:#3a3418; }
+
+        .tl-list { max-height:300px; overflow-y:auto; border-top:1px solid #1e1e30; }
+        .tl-row { display:grid; grid-template-columns:60px 1fr; gap:12px; padding:7px 4px; border-bottom:1px solid #181828; align-items:center; font-size:0.86em; }
+        .tl-time { color:#55607a; font-variant-numeric:tabular-nums; text-align:right; }
+        .tl-label { color:#90aace; }
+        .tl-row.past { opacity:0.30; }
+        .tl-row.active { background:#13261c; border-radius:5px; }
+        .tl-row.active .tl-label { color:#7dffaa; font-weight:bold; }
+        .tl-row.next { background:#2a2410; border-radius:5px; }
+        .tl-row.next .tl-label, .tl-row.next .tl-time { color:#ffd24d; font-weight:bold; }
+        .tl-row.projected .tl-label { font-style:italic; color:#6a7a9a; }
+        .tl-row.projected .tl-time::after { content:' *'; color:#556; }
+        .tl-row.tl-enrage .tl-label { color:#ff6060; }
+        .tl-foot { font-size:0.68em; color:#445; margin-top:8px; font-style:italic; }
+    </style>
+</head>
+<body>
+
+<h1>Raid Callout Tool</h1>
+
+<div class="timer-section">
+    <div class="timer-controls">
+        <button class="timer-btn" id="tb-start" onclick="startTimer()">▶ Phase Start</button>
+        <button class="timer-btn stop" onclick="stopReset()">■ Stop / Reset</button>
+        <button class="timer-btn mute" id="tb-mute" onclick="toggleMute()">🔊 Audio On</button>
+        <div class="resync-row" id="resync-row">
+            <span class="resync-label">Resync:</span>
+        </div>
+        <div class="timer-clock" id="timer-clock">—:—</div>
+    </div>
+</div>
+
+<div class="section-title">Application Phase</div>
+<div class="cards-row" id="app-cards"></div>
+
+<div class="section-title">Your Acceleration Bomb &amp; Debuffs</div>
+<div class="bomb-section">
+    <div id="my-cards"></div>
+    <div id="my-bomb" class="bomb-alert ba-pending"></div>
+    <div id="bomb-alert" class="bomb-alert ba-pending"></div>
+</div>
+
+<div class="section-title">Resolution Inputs</div>
+<div class="cards-row" id="res-cards"></div>
+
+<div class="readout">
+    <div class="readout-title">Callout Sequence</div>
+    <div id="readout"></div>
+</div>
+
+<button class="reset-btn" onclick="resetAll()">Reset — New Pull</button>
+
+<script>
+const state = {};
+
+const APP_CASTS = [
+    {
+        label: '① Gaze 1',
+        groups: [
+            { id: 'gaze1',       sublabel: 'Cast',  opts: [{ val: 'real', text: 'Real', cls: 'btn-real' }, { val: 'fake', text: 'Fake', cls: 'btn-fake' }] },
+            { id: 'gaze1_timer', sublabel: 'Timer', opts: [{ val: 'short', text: 'Short', cls: 'btn-toggle' }, { val: 'long', text: 'Long', cls: 'btn-toggle' }] },
+        ]
+    },
+    {
+        label: '② Dynamo / Twister',
+        groups: [
+            { id: 'c2_real',  sublabel: 'Cast',  opts: [{ val: 'real',  text: 'Real',  cls: 'btn-real' },  { val: 'fake',  text: 'Fake',  cls: 'btn-fake' }] },
+            { id: 'c2_type',  sublabel: 'Type',  opts: [{ val: 'water', text: 'Water', cls: 'btn-water' }, { val: 'fire', text: 'Fire', cls: 'btn-fire' }] },
+        ]
+    },
+    {
+        label: '③ Gaze 2',
+        groups: [
+            { id: 'gaze2',       sublabel: 'Cast',  opts: [{ val: 'real', text: 'Real', cls: 'btn-real' }, { val: 'fake', text: 'Fake', cls: 'btn-fake' }] },
+            { id: 'gaze2_timer', sublabel: 'Timer', opts: [{ val: 'short', text: 'Short', cls: 'btn-toggle' }, { val: 'long', text: 'Long', cls: 'btn-toggle' }] },
+        ]
+    },
+    {
+        label: '④ Dynamo / Twister',
+        groups: [
+            { id: 'c4_real',  sublabel: 'Cast',  opts: [{ val: 'real',  text: 'Real',  cls: 'btn-real' },  { val: 'fake',  text: 'Fake',  cls: 'btn-fake' }] },
+            { id: 'c4_type',  sublabel: 'Type',  opts: [{ val: 'water', text: 'Water', cls: 'btn-water' }, { val: 'fire', text: 'Fire', cls: 'btn-fire' }] },
+        ]
+    },
+];
+
+const RES_INPUTS = [
+    { id: 'thunder',     label: 'Thunder' },
+    { id: 'blizzard',   label: 'Blizzard' },
+    { id: 'combo_light', label: 'Combo Lightning' },
+    { id: 'combo_bliz',  label: 'Combo Blizzard' },
+];
+
+// Personalized layer: the operator reads their own debuff bar after the Grand
+// Crosses. Inputs: out-marker type (Forked Lightning = spread / Compressed
+// Water = stack), which Grand Cross held their Acceleration Bomb (bomb_g1:
+// Yes = GC1 / No = GC2), and their own bomb window (short/long). The
+// out-marker's GC + window are auto-derived from the bomb GC (inverse rule +
+// gaze set timers), so the operator never inputs a "set".
+const MY_DEBUFFS = [
+    {
+        label: '★ My Debuffs',
+        groups: [
+            { id: 'my_marker',     sublabel: 'My out-marker', opts: [{ val: 'lightning', text: 'Lightning', cls: 'btn-toggle' }, { val: 'water', text: 'Water', cls: 'btn-toggle' }] },
+            { id: 'bomb_g1',       sublabel: 'Bomb in GC1?',  opts: [{ val: 'yes', text: 'Yes', cls: 'btn-toggle' }, { val: 'no', text: 'No', cls: 'btn-toggle' }] },
+            { id: 'my_bomb_timer', sublabel: 'My bomb timer', opts: [{ val: 'short', text: 'Short', cls: 'btn-toggle' }, { val: 'long', text: 'Long', cls: 'btn-toggle' }] },
+        ]
+    },
+];
+
+function set(id, val) {
+    state[id] = val;
+    document.querySelectorAll(`[data-id="${id}"]`).forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.val === val);
+    });
+
+    const mirror = {
+        c2_type:    { otherId: 'c4_type',    opposite: { water: 'fire', fire: 'water' } },
+        c4_type:    { otherId: 'c2_type',    opposite: { water: 'fire', fire: 'water' } },
+        gaze1_timer: { otherId: 'gaze2_timer', opposite: { long: 'short', short: 'long' } },
+        gaze2_timer: { otherId: 'gaze1_timer', opposite: { long: 'short', short: 'long' } },
+    };
+    if (mirror[id]) {
+        const { otherId, opposite } = mirror[id];
+        const otherVal = opposite[val];
+        state[otherId] = otherVal;
+        document.querySelectorAll(`[data-id="${otherId}"]`).forEach(btn => {
+            btn.classList.toggle('selected', btn.dataset.val === otherVal);
+        });
+    }
+
+    render();
+    maybeSpeakCombo();
+}
+
+function resetAll() {
+    for (const k in state) delete state[k];
+    document.querySelectorAll('.btn').forEach(b => b.classList.remove('selected'));
+    lastComboSpoken = null;
+    render();
+}
+
+function makeCard(cast, container) {
+    const card = document.createElement('div');
+    card.className = 'cast-card' + (cast.ignored ? ' ignored' : '');
+    if (cast.ignored) {
+        card.innerHTML = `<div class="cast-label">${cast.label}</div><div style="color:#2a2a40;font-size:0.75em">ignored</div>`;
+    } else if (cast.groups) {
+        const groupsHtml = cast.groups.map(g => `
+            <div class="group-row">
+                <div class="group-sublabel">${g.sublabel}</div>
+                <div class="btn-pair">
+                    ${g.opts.map(o => `<button class="btn ${o.cls}" data-id="${g.id}" data-val="${o.val}" onclick="set('${g.id}','${o.val}')">${o.text}</button>`).join('')}
+                </div>
+            </div>`).join('');
+        card.innerHTML = `<div class="cast-label">${cast.label}</div>${groupsHtml}`;
+    } else {
+        const sublabelHtml = cast.sublabel ? `<div class="group-sublabel">${cast.sublabel}</div>` : '';
+        card.innerHTML = `
+            <div class="cast-label">${cast.label}</div>
+            ${sublabelHtml}
+            <div class="btn-pair">
+                <button class="btn btn-real" data-id="${cast.id}" data-val="real" onclick="set('${cast.id}','real')">Real</button>
+                <button class="btn btn-fake" data-id="${cast.id}" data-val="fake" onclick="set('${cast.id}','fake')">Fake</button>
+            </div>`;
+    }
+    container.appendChild(card);
+}
+
+function pill(val) {
+    if (!val) return `<span class="pill pill-pending">?</span>`;
+    return val === 'real'
+        ? `<span class="pill pill-real">REAL</span>`
+        : `<span class="pill pill-fake">FAKE</span>`;
+}
+
+// Like pill(), but nudges the user to enter the value if it's still missing.
+function resInput(val) {
+    return val ? pill(val) : `<span class="c-warn">CHECK</span>`;
+}
+
+// Two fakes cancel out: same signal × 2 = real, differing signals = fake
+function combine(a, b) {
+    if (!a || !b) return null;
+    return a === b ? 'real' : 'fake';
+}
+
+// Final combo safe spot from the resolved Lightning + Blizzard signals.
+// real = AoE is real → stay OUT of it; fake = AoE is fake → safe IN it.
+//   both real  -> out of both       both fake  -> in both
+//   light real + ice fake -> in ice (out of lightning, safe in ice)
+//   light fake + ice real -> in lightning (safe in lightning, out of ice)
+function comboResult(finalLight, finalBliz) {
+    if (!finalLight || !finalBliz) return null;
+    if (finalLight === 'real' && finalBliz === 'real') return 'out of both';
+    if (finalLight === 'fake' && finalBliz === 'fake') return 'in both';
+    if (finalLight === 'real' && finalBliz === 'fake') return 'in ice';
+    return 'in lightning';   // light fake + ice real
+}
+
+let lastComboSpoken = null;   // de-dup for the input-driven combo TTS
+
+// Input-driven callout (timer-independent): once BOTH combo flips are entered
+// — and the base Thunder/Blizzard are recorded so the result is computable —
+// speak the final safe spot. Re-speaks only when the result actually changes,
+// so a correction re-announces but unrelated clicks don't repeat it.
+function maybeSpeakCombo() {
+    if (!state.combo_light || !state.combo_bliz) { lastComboSpoken = null; return; }
+    if (muted) return;
+    const text = comboResult(combine(state.thunder,  state.combo_light),
+                             combine(state.blizzard, state.combo_bliz));
+    if (!text || text === lastComboSpoken) return;
+    lastComboSpoken = text;
+    speakTwice(text);
+}
+
+function gazeCallout(id) {
+    const v = state[id];
+    if (!v) return `<span class="c-dim">waiting for cast…</span>`;
+    return `${pill(v)}<span class="sep">|</span>` + (v === 'real'
+        ? `<span class="c-real">Look away</span>`
+        : `<span class="c-fake">Look in</span>`);
+}
+
+// My own bomb: if I got it in Gaze 1 (GC1) it resolves with Gaze 1's real/fake;
+// if not, I get it in Gaze 2 (GC2) and it resolves with Gaze 2's real/fake.
+// real -> stillness, fake -> motion.
+function myBombInfo() {
+    const got = state.bomb_g1;
+    if (!got) return { status: 'no-toggle' };
+    const srcId    = got === 'yes' ? 'gaze1'        : 'gaze2';
+    const srcLabel = got === 'yes' ? 'Gaze 1 (GC1)' : 'Gaze 2 (GC2)';
+    const srcVal = state[srcId];
+    if (!srcVal) return { status: 'no-gaze', srcLabel };
+    return { status: 'ok', srcLabel, srcVal, res: srcVal === 'real' ? 'stillness' : 'motion' };
+}
+
+function renderMyBomb() {
+    const el = document.getElementById('my-bomb');
+    const info = myBombInfo();
+    let cls = 'ba-pending', main = '— waiting —', sub;
+    if (info.status === 'no-toggle') {
+        sub = 'Set the “Bomb” Yes/No toggle under Gaze 1.';
+    } else if (info.status === 'no-gaze') {
+        sub = `Bomb resolves with ${info.srcLabel} — set that gaze Real/Fake.`;
+    } else if (info.res === 'stillness') {
+        cls = 'ba-real'; main = 'STILLNESS';
+        sub = `Bomb in ${info.srcLabel}: REAL → stop moving on expiry.`;
+    } else {
+        cls = 'ba-fake'; main = 'MOTION';
+        sub = `Bomb in ${info.srcLabel}: FAKE → keep moving on expiry.`;
+    }
+    const tw = state.my_bomb_timer;
+    if (tw) sub += ` Resolves ${tw === 'short' ? 'window 1 (~1:24)' : 'window 2 (~1:49)'}.`;
+    else if (info.status === 'ok') sub += ' Set “My bomb timer” for the timed call.';
+    el.className = 'bomb-alert ' + cls;
+    el.innerHTML = `<div class="ba-title">My Bomb</div><div class="ba-main">${main}</div><div class="ba-sub">${sub}</div>`;
+}
+
+// ── Personalized "My Debuffs" derivation ──────────────────────────────
+// Each player resolves exactly one Water/Lightning out-marker and one
+// Acceleration Bomb, in OPPOSITE Grand Crosses (GC#2 inverts GC#1). So the
+// operator's out-marker GC = the GC their bomb is NOT in (bomb_g1), and that
+// set's resolution window = its length (gaze*_timer: short→window 1, long→2).
+// Bombs split within a GC, so the bomb's own window is recorded directly
+// (my_bomb_timer); stillness/motion reuses myBombInfo().
+
+// Window (1 = first set / ~1:19, 2 = second set / ~1:44) a GC's marker set
+// resolves in. The 2 markers of a GC share that GC's length: short → set 1,
+// long → set 2. gaze1_timer is GC1's set timer; gaze2_timer mirrors GC2.
+function gcSetWindow(gc) {
+    const t = gc === 1 ? state.gaze1_timer : state.gaze2_timer;
+    if (!t) return null;
+    return t === 'short' ? 1 : 2;
+}
+
+// My out-marker. At each Gaze you get one debuff (marker OR bomb); it copies
+// that Gaze's real/fake AND carries that Gaze's set timer (short → set 1, long
+// → set 2). My marker is in the GC OPPOSITE my bomb (inverse rule, from
+// bomb_g1), so both its real/fake and its window come from that GC's gaze:
+//  • real/fake → gaze[markerGC]      • window → that GC's set timer
+// Type is what I read; the literal action (Forked Lightning = spread,
+// Compressed Water = stack) is INVERTED on a fake resolution ("opposite day"):
+//   real + lightning = spread · real + water = stack
+//   fake + lightning = stack  · fake + water = spread
+function resolveMyMarker() {
+    const type = state.my_marker;                 // 'lightning' | 'water'
+    if (!type) return null;
+    let markerGC = null, window = null, rf = null, action = null;
+    if (state.bomb_g1) {
+        markerGC = state.bomb_g1 === 'yes' ? 2 : 1;          // bomb in GC1 → marker GC2
+        window = gcSetWindow(markerGC);
+        rf = state[markerGC === 1 ? 'gaze1' : 'gaze2'] || null;
+    }
+    if (rf) {
+        const literal = type === 'lightning' ? 'spread' : 'stack';
+        action = rf === 'real' ? literal : (literal === 'spread' ? 'stack' : 'spread');
+    }
+    return { type, markerGC, window, rf, action };
+}
+
+// My bomb: window recorded directly; stillness/motion from myBombInfo().
+function resolveMyBomb() {
+    const tw = state.my_bomb_timer;               // 'short' | 'long'
+    const info = myBombInfo();
+    return {
+        window: tw ? (tw === 'short' ? 1 : 2) : null,
+        action: info.status === 'ok' ? info.res : null,    // 'stillness' | 'motion'
+        info,
+    };
+}
+
+// Spoken suffix appended to a spread window's generic call when it's mine.
+// Only spoken once the action is resolved (needs the set's gaze real/fake).
+function mySpreadSuffix(window) {
+    const m = resolveMyMarker();
+    if (!m || !m.action) return ', check input';                    // can't determine spread/stack → prompt; a wrong "stack" could clip the group
+    if (m.window != null && m.window !== window) return ', stack';  // pinned to the OTHER window → stack with group (a KNOWN stack)
+    // marker's window — or window not pinned yet (timer unset). Show the real
+    // action; never let a KNOWN spread fall back to stack. When unpinned this
+    // shows "spread" in both windows until the timer narrows it.
+    return m.action === 'spread' ? ', spread' : ', stack';
+}
+
+// Spoken suffix appended to a resolve window's Water/Lightning call when the
+// operator's own Acceleration Bomb lands in that window. Bomb window comes from
+// my_bomb_timer; stillness/motion from myBombInfo(). Merged into the W/L
+// callouts (windows 1 & 2) so the bomb call no longer fires as a separate
+// overlapping alert ~4.5s behind.
+function myBombSuffix(window) {
+    const b = resolveMyBomb();
+    if (b.window !== window || !b.action) return '';
+    return b.action === 'stillness' ? ', stillness' : ', motion';
+}
+
+// Spoken Water/Lightning callout. Neither the mechanic name ("water lightning")
+// nor the REAL/FAKE is voiced — both are shown in the readout; we speak only the
+// personal action(s): spread/stack, then the bomb stillness/motion if it lands
+// in this window — e.g. "stack" or "spread, stillness".
+function wlVoice(window) {
+    const parts = [mySpreadSuffix(window).slice(2)];   // 'spread' | 'stack'
+    const bomb = myBombSuffix(window).slice(2);        // '' | 'stillness' | 'motion'
+    if (bomb) parts.push(bomb);
+    return parts.join(', ');
+}
+
+// Readout tag: the operator's personal actions for a Water/Lightning resolve
+// window — spread/stack (defaults to stack, mirroring the TTS) plus
+// stillness/motion when their Acceleration Bomb resolves in this window.
+function myResolveTag(window) {
+    const m = resolveMyMarker();
+    const sp   = mySpreadSuffix(window).slice(2);   // 'spread' | 'stack' | 'check input'
+    const bomb = myBombSuffix(window).slice(2);     // '' | 'stillness' | 'motion'
+    if (sp === 'check input') {
+        // spread/stack can't be determined yet — prompt rather than show a
+        // misleading "stack". Bomb is appended if it's already known.
+        const txt = bomb ? `CHECK INPUT + ${bomb.toUpperCase()}` : 'CHECK INPUT';
+        return `<span class="c-warn">${txt}</span>`;
+    }
+    const parts = [sp, bomb].filter(Boolean).map(s => s.toUpperCase());
+    let tag = `<span class="c-warn">YOU: ${parts.join(' + ')}</span>`;
+    // spread shown in BOTH windows because the resolve window isn't pinned yet
+    if (m && m.action === 'spread' && m.window == null) tag += ` <span class="c-dim">(set timer)</span>`;
+    return tag;
+}
+
+// Accel-bomb assignment is per-GC: both gazes real -> all bombs real (stillness),
+// both fake -> all fake (motion), mixed -> some of each, read your own timer.
+function renderBombAlert() {
+    const el = document.getElementById('bomb-alert');
+    const g1 = state.gaze1, g2 = state.gaze2;
+    let cls, main, sub;
+    if (!g1 || !g2) {
+        cls = 'ba-pending'; main = '— waiting —'; sub = 'Set both Gaze casts to resolve bombs.';
+    } else if (g1 === 'real' && g2 === 'real') {
+        cls = 'ba-real'; main = 'ALL REAL'; sub = 'Both gazes REAL → every Acceleration Bomb is real. STILLNESS (stop moving on expiry).';
+    } else if (g1 === 'fake' && g2 === 'fake') {
+        cls = 'ba-fake'; main = 'ALL FAKE'; sub = 'Both gazes FAKE → every Acceleration Bomb is fake. MOTION (keep moving on expiry).';
+    } else {
+        cls = 'ba-mixed'; main = 'MIXED';
+        const info = myBombInfo();
+        const own = info.status !== 'ok'         ? ' See “My Bomb”.'
+                  : info.res === 'stillness'     ? ' Your bomb: STILLNESS (stop moving).'
+                  :                                ' Your bomb: MOTION (keep moving).';
+        sub = 'Gazes differ → some bombs real, some fake.' + own;
+    }
+    el.className = 'bomb-alert ' + cls;
+    el.innerHTML = `<div class="ba-title">Acceleration Bombs</div><div class="ba-main">${main}</div><div class="ba-sub">${sub}</div>`;
+}
+
+function render() {
+    renderMyBomb();
+    renderBombAlert();
+
+    const finalLight = combine(state.thunder,  state.combo_light);
+    const finalBliz  = combine(state.blizzard, state.combo_bliz);
+
+    function getMechCallout(type, real) {
+        if (!type || !real) return `<span class="c-dim">waiting…</span>`;
+        const move = (type === 'fire' && real === 'real') || (type === 'water' && real === 'fake');
+        return `${pill(real)}<span class="sep">|</span>` + (move
+            ? `<span class="c-neutral">In then</span> <span class="c-fake">move</span>`
+            : `<span class="c-neutral">In then</span> <span class="c-real">stay</span>`);
+    }
+
+    // Fire (Inferno) always resolves first, Water (Tsunami) second. Cast type — not a timer — fixes the order.
+    const fireCast  = state.c2_type === 'fire'  ? { type: 'fire',  real: state.c2_real }
+                    : state.c4_type === 'fire'  ? { type: 'fire',  real: state.c4_real }
+                    : null;
+    const waterCast = state.c2_type === 'water' ? { type: 'water', real: state.c2_real }
+                    : state.c4_type === 'water' ? { type: 'water', real: state.c4_real }
+                    : null;
+
+    const step4Callout = fireCast  ? getMechCallout(fireCast.type,  fireCast.real)  : `<span class="c-dim">waiting for Fire cast…</span>`;
+    const step7Callout = waterCast ? getMechCallout(waterCast.type, waterCast.real) : `<span class="c-dim">waiting for Water cast…</span>`;
+
+    let comboHint = '';
+    if (finalLight && finalBliz) {
+        comboHint = `<span class="sep">|</span><span class="c-neutral">(${comboResult(finalLight, finalBliz)})</span>`;
+    }
+
+    // Which gaze set resolves in window 1 (short timer) vs window 2 (long); the
+    // mirror keeps the two opposite. Drives the REAL/FAKE pill on the two
+    // Water/Lightning steps. Falls back to gaze1-first until a timer is entered.
+    const shortGaze = state.gaze1_timer === 'long' ? 'gaze2' : 'gaze1';
+    const longGaze  = shortGaze === 'gaze1' ? 'gaze2' : 'gaze1';
+
+    const steps = [
+        ['Water/Lightning 1',  `${pill(state[shortGaze])}<span class="sep">|</span>${myResolveTag(1)}`],
+        ['Gaze 1 + Thunder',   `${gazeCallout('gaze1')}<span class="sep">|</span>Thunder: ${resInput(state.thunder)}`],
+        ['Fire (Entropy)',     step4Callout],
+        ['Water/Lightning 2',  `${pill(state[longGaze])}<span class="sep">|</span>${myResolveTag(2)}<span class="sep">|</span>Blizzard: ${resInput(state.blizzard)}`],
+        ['Gaze 2',             gazeCallout('gaze2')],
+        ['Water (Dyn. Fluid)', step7Callout],
+        ['Combo recorded',     `<span class="c-dim">before flip</span><span class="sep">|</span>Lightning: ${pill(state.thunder)}<span class="sep">|</span>Blizzard: ${pill(state.blizzard)}`],
+        ['Combo result',       `<span class="c-dim">after flip</span><span class="sep">|</span>Lightning: ${pill(finalLight)}<span class="sep">|</span>Blizzard: ${pill(finalBliz)}${comboHint}`],
+    ];
+
+    document.getElementById('readout').innerHTML = steps.map(([phase, callout], i) => `
+        <div class="step">
+            <div class="step-num">${i + 1}</div>
+            <div class="step-phase">${phase}</div>
+            <div class="step-callout">${callout}</div>
+        </div>
+    `).join('');
+}
+
+APP_CASTS.forEach(c => makeCard(c, document.getElementById('app-cards')));
+MY_DEBUFFS.forEach(c => makeCard(c, document.getElementById('my-cards')));
+RES_INPUTS.forEach(c => makeCard(c, document.getElementById('res-cards')));
+render();
+
+// ───────────────────────── Live Timer ─────────────────────────
+// Phase-start clock (t0 = bosses untargetable). Times mirror the KB unified
+// P4 timeline. `callout` = spoken alert (brief `say`, twice, CALLOUT_LEAD
+// seconds before the mechanic). `projected` = past the current prog wall
+// (~0:41), structure-only.
+// Grand Crosses are CAST-anchored (log-verified 2026-06-14: GC#1 0:24.4,
+// GC#2 0:39.3 each ~0.4s after their Mystery Magic; 14.9s GC→GC cadence).
+// TTS (`callout`) fires on the BACK-HALF resolutions (1:19–1:58) — the moments
+// the Kefka Says puzzle actually comes due, matching STEP_TIMES — NOT the early
+// Grand Crosses (those just apply the debuffs).
+const PHASE_TIMELINE = [
+    { t: 0.0,   label: 'Phase start — bosses untargetable' },
+    { t: 4.5,   label: 'Bosses targetable' },
+    { t: 14.4,  label: 'Kefka Says' },
+    { t: 23.9,  label: 'Mystery Magic #1' },
+    { t: 24.4,  label: 'Grand Cross #1 (cast)' },
+    { t: 35.8,  label: 'Inferno / Tsunami (RNG order) — 1st resolve' },
+    { t: 38.8,  label: 'Mystery Magic #2' },
+    { t: 39.3,  label: 'Grand Cross #2 (cast)' },
+    { t: 49.2,  label: 'Tsunami / Inferno (RNG order) — 2nd resolve', projected: true },
+    { t: 54.0,  label: 'Mystery Magic #3', projected: true },
+    { t: 55.7,  label: 'Grand Cross #3 (cast) — Allagan Field + Antilight', projected: true },
+    { t: 71.3,  label: 'Flood of Naught', projected: true },
+    { t: 74.8,  label: 'Allagan Field (resolve)', projected: true },
+    { t: 79.1,  label: 'Mana Charge', projected: true },
+    { t: 79.5,  label: 'Water + Lightning resolve (1st)', callout: true, resolve: 'spread1', voice: () => wlVoice(1), projected: true },
+    { t: 84.0,  label: 'Acceleration Bomb — window 1', projected: true },  // call merged into the 1st Water/Lightning resolve (avoids overlap)
+    { t: 87.4,  label: 'Mystery Magic', projected: true },
+    { t: 88.6,  label: 'Cursed Shriek (gaze 1)', callout: true, resolve: 'gaze1', voice: rf => (rf ? `Look ${rf === 'real' ? 'away' : 'in'}` : 'Gaze') + ', check thunder', projected: true },
+    { t: 95.4,  label: 'Entropy bait ×8', projected: true },
+    { t: 98.6,  label: 'Ultima Upsurge', projected: true },
+    { t: 100.5, label: 'Entropy explosion (fire resolve)', callout: true, resolve: 'fire', voice: rf => rf ? (rf === 'real' ? 'In then move' : 'In then stay') : 'Fire', projected: true },
+    { t: 104.6, label: 'Water + Lightning resolve (2nd)', callout: true, resolve: 'spread2', voice: () => wlVoice(2) + ', check ice', projected: true },
+    { t: 105.4, label: 'Mystery Magic', projected: true },
+    { t: 109.0, label: 'Acceleration Bomb — window 2', projected: true },  // call merged into the 2nd Water/Lightning resolve (avoids overlap)
+    { t: 112.6, label: 'Cursed Shriek (gaze 2)', callout: true, resolve: 'gaze2', voice: rf => rf ? `Look ${rf === 'real' ? 'away' : 'in'}` : 'Gaze', projected: true },
+    { t: 118.1, label: 'Dynamic Fluid drop (water resolve)', callout: true, resolve: 'water', voice: rf => rf ? (rf === 'real' ? 'In then stay, check combo' : 'In then move, check combo') : 'Water, check combo', projected: true },
+    { t: 118.7, label: 'Mana Release', projected: true },  // "check combo" merged into the water resolve above (avoids overlap)
+    { t: 122.5, label: 'Dynamic Fluid (full detonation)', projected: true },
+    { t: 124.6, label: 'Mystery Magic (damage)', projected: true },
+    { t: 128.2, label: 'Bosses untargetable', projected: true },
+    { t: 134.3, label: 'Light of Judgment — ENRAGE', projected: true },
+];
+
+// Resync landmarks — only moments the operator can time precisely. Clicking
+// snaps the clock to that phase-start time. Kefka Says cast bar ≈ 4.96s
+// (start 0:14.4 → midbar 0:16.9 → finish 0:19.4); Grand Cross cast bar ≈ 8.9s,
+// so GC#3 (cast 0:55.7) finishes ≈ 0:64.6.
+const RESYNC_POINTS = [
+    { label: 'KS cast finish',  t: 19.4 },
+    { label: 'GC3 cast finish', t: 64.6 },
+];
+
+// Phase-start time each Callout Sequence step (in order, 8 steps) goes ACTIVE.
+// These are the BACK-HALF debuff RESOLUTIONS — the puzzle applied at the Grand
+// Crosses comes due here (KB unified P4 timeline):
+//  1 first Water/Lightning resolve 1:19.5 · 2 first gazes (Cursed Shriek) 1:28.6
+//  3 fire (Entropy) resolves 1:40.5 · 4 second Water/Lightning 1:44.6
+//  5 second gazes 1:52.6 · 6 water (Dynamic Fluid) drop 1:58.1
+//  7-8 Kefka begins "Mana Release" 1:58.7
+// (Step 6 uses the 1:58.1 Dynamic Fluid drop so it precedes Mana Release; the
+//  full detonation trails ~2:02.5.)
+const STEP_TIMES = [79.5, 88.6, 100.5, 104.6, 112.6, 118.1, 118.7, 118.7];
+
+let timerEpoch = null;   // performance.now() ms that maps to phase t=0
+let lastElapsed = -1;    // previous tick's elapsed (for audio edge-detection)
+let muted = false;
+let tickHandle = null;
+
+const CALLOUT_LEAD = 4;  // seconds before a mechanic to announce it
+
+function fmtT(t) { t = Math.max(0, t); const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+
+// Some browsers gate speechSynthesis until the first utterance fires inside a
+// user gesture — prime it with a silent one on Phase Start / resync clicks.
+function primeAudio() {
+    if (!('speechSynthesis' in window)) return;
+    try { const u = new SpeechSynthesisUtterance(''); u.volume = 0; window.speechSynthesis.speak(u); } catch (e) {}
+}
+
+// Brief alert spoken twice back-to-back (queued — the synth plays them in order).
+function speakTwice(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    for (let i = 0; i < 2; i++) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.2; u.volume = 1;
+        window.speechSynthesis.speak(u);
+    }
+}
+
+function startTimer() {
+    primeAudio();
+    timerEpoch = performance.now();
+    lastElapsed = 0;
+    if (!tickHandle) tickHandle = setInterval(tick, 100);
+    tick();
+}
+
+function stopTimer() {
+    timerEpoch = null; lastElapsed = -1;
+    if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    document.getElementById('timer-clock').textContent = '—:—';
+    renderTimer(null);
+}
+
+// "Stop / Reset" button: halt the clock AND clear every input for a fresh pull.
+function stopReset() {
+    stopTimer();
+    resetAll();
+}
+
+function resyncTo(t) {
+    primeAudio();
+    timerEpoch = performance.now() - t * 1000;
+    lastElapsed = t;   // suppress audio for the events we just jumped over
+    if (!tickHandle) tickHandle = setInterval(tick, 100);
+    tick();
+}
+
+// On-the-fly fine adjust: shift the running clock by ±delta seconds without
+// re-snapping to a landmark. +delta advances the clock (mechanics treated as
+// further along), -delta rewinds it. No-op if the timer isn't running. We pin
+// lastElapsed to the post-jump time so a forward nudge doesn't machine-gun the
+// alerts it skipped past.
+function nudgeTimer(delta) {
+    if (timerEpoch == null) return;
+    timerEpoch -= delta * 1000;
+    lastElapsed = elapsedNow();
+    tick();
+}
+
+function toggleMute() {
+    muted = !muted;
+    const b = document.getElementById('tb-mute');
+    b.classList.toggle('muted', muted);
+    b.textContent = muted ? '🔇 Audio Off' : '🔊 Audio On';
+    if (muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+function elapsedNow() { return timerEpoch == null ? null : (performance.now() - timerEpoch) / 1000; }
+
+// Real/fake for a callout, read from the operator's Application Phase inputs:
+// gaze1/gaze2 give each gaze's look. The Water/Lightning spreads resolve in
+// timer order (short set first, long second), so "spreads one/two" pick the
+// gaze set by the short/long timer — not a fixed gaze1/gaze2. Fire/Water read
+// whichever Dynamo/Twister cast carries that element.
+function resolveRealFake(key) {
+    if (key === 'gaze1') return state.gaze1 || null;
+    if (key === 'gaze2') return state.gaze2 || null;
+    if (key === 'spread1' || key === 'spread2') {
+        const t1 = state.gaze1_timer;            // gaze2_timer mirrors the opposite
+        if (!t1) return null;                    // can't order the sets without the timer
+        if (key === 'spread1') return state[t1 === 'short' ? 'gaze1' : 'gaze2'] || null;
+        return state[t1 === 'short' ? 'gaze2' : 'gaze1'] || null;
+    }
+    if (key === 'fire' || key === 'water') {
+        if (state.c2_type === key) return state.c2_real || null;
+        if (state.c4_type === key) return state.c4_real || null;
+    }
+    return null;
+}
+
+// Spoken text: each callout's `voice(rf)` turns its resolved real/fake into the
+// full action phrase (rf is null until the operator enters that input).
+function calloutText(ev) {
+    const rf = ev.resolve ? resolveRealFake(ev.resolve) : null;
+    if (ev.voice) return ev.voice(rf);
+    if (!ev.resolve) return ev.say || ev.label;
+    return rf ? `${ev.say}, ${rf}` : ev.say;
+}
+
+// Announce each callout-sequence mechanic CALLOUT_LEAD seconds early, spoken
+// twice. Edge-detected between the previous tick and now; a resync jump
+// (gap > 1s) is skipped so we don't machine-gun every alert we leapt past.
+function fireAudio(prev, cur) {
+    if (muted || Math.abs(cur - prev) > 1.0) return;
+    for (const ev of PHASE_TIMELINE) {
+        if (!ev.callout) continue;
+        if (ev.when && !ev.when()) continue;   // personal events fire only when they're the operator's
+        const tt = ev.t - (ev.lead != null ? ev.lead : CALLOUT_LEAD);
+        if (prev < tt && tt <= cur) speakTwice(calloutText(ev));
+    }
+}
+
+function tick() {
+    const e = elapsedNow();
+    if (e == null) return;
+    if (lastElapsed >= 0) fireAudio(lastElapsed, e);
+    lastElapsed = e;
+    document.getElementById('timer-clock').textContent = fmtT(e);
+    renderTimer(e);
+}
+
+function renderTimer(e) {
+    highlightCallout(e);
+}
+
+// Drive the Callout Sequence readout from the live clock: the step whose
+// STEP_TIMES has been reached (and the next hasn't) is "now"; earlier are "done".
+function highlightCallout(e) {
+    const steps = document.querySelectorAll('#readout .step');
+    if (!steps.length) return;
+    let active = -1;
+    if (e != null) for (let i = 0; i < STEP_TIMES.length; i++) if (e >= STEP_TIMES[i]) active = i;
+    steps.forEach((el, i) => {
+        el.classList.toggle('step-done', e != null && i < active);
+        el.classList.toggle('step-now', e != null && i === active);
+    });
+}
+
+function initTimer() {
+    const row = document.getElementById('resync-row');
+    RESYNC_POINTS.forEach(p => {
+        const b = document.createElement('button');
+        b.className = 'resync-btn';
+        b.textContent = p.label;
+        b.title = `Snap clock to ${fmtT(p.t)}`;
+        b.onclick = () => resyncTo(p.t);
+        row.appendChild(b);
+    });
+    // ±1s fine-adjust for the running clock
+    const sep = document.createElement('span');
+    sep.className = 'resync-label';
+    sep.textContent = 'Adjust:';
+    sep.style.marginLeft = '4px';
+    row.appendChild(sep);
+    [['−1s', -1], ['+1s', +1]].forEach(([label, d]) => {
+        const b = document.createElement('button');
+        b.className = 'resync-btn nudge';
+        b.textContent = label;
+        b.title = `Shift clock ${d > 0 ? 'forward' : 'back'} 1s`;
+        b.onclick = () => nudgeTimer(d);
+        row.appendChild(b);
+    });
+    renderTimer(null);
+}
+initTimer();
+</script>
+</body>
+</html>

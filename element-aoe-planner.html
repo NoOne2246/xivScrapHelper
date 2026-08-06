@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Element AOE Planner</title>
+<style>
+  :root{
+    --bg:#0c0f16;
+    --panel:#141926;
+    --panel-2:#1b2231;
+    --line:#2a3346;
+    --line-soft:#212a3b;
+    --text:#e7ecf5;
+    --text-dim:#8b97ad;
+    --text-faint:#5c6883;
+    --floor:#171d2b;
+    --floor-edge:#2c3852;
+
+    --ice:#3fd8ff;
+    --lightning:#a95cff;
+    --fire:#ff4646;
+
+    --ice-soft:rgba(63,216,255,.16);
+    --lightning-soft:rgba(169,92,255,.16);
+    --fire-soft:rgba(255,70,70,.16);
+
+    --ok:#43d17a;
+    --warn:#ffb038;
+    --bad:#ff5a6a;
+    --radius:14px;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+    font-synthesis:none;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1200px 800px at 30% -10%, #131a2b 0%, transparent 60%), var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:22px 22px 48px;
+  }
+
+  header.top{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+  }
+  .title h1{
+    font-size:22px;
+    margin:0;
+    letter-spacing:.2px;
+  }
+  .title p{
+    margin:4px 0 0;
+    color:var(--text-dim);
+    font-size:13px;
+    max-width:60ch;
+  }
+
+  .counters{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .counter{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:6px 12px 6px 8px;
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+  }
+  .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 10px currentColor}
+  .counter .num{color:var(--text-dim)}
+  .counter.done .num{color:var(--ok)}
+  .counter.over .num{color:var(--bad)}
+
+  .warnbar{ background:rgba(255,90,106,.1); border:1px solid rgba(255,90,106,.45); color:#ffb0b8;
+    border-radius:10px; padding:9px 14px; margin-bottom:16px; font-size:13px; }
+  .warnbar[hidden]{ display:none; }
+  .warnbar b{ color:#ff8a95; }
+  .warnbar ul{ margin:4px 0 0; padding-left:20px; }
+  .warnbar li{ margin:2px 0; }
+
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1.35fr) minmax(280px,.95fr);
+    gap:20px;
+    align-items:start;
+  }
+  @media (max-width:880px){ .layout{grid-template-columns:1fr} }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+
+  .arena-card{ padding:14px; position:relative; }
+  .arena-wrap{ position:relative; width:100%; }
+  svg.arena{ width:100%; height:auto; display:block; touch-action:manipulation; }
+  .marker{ cursor:pointer; }
+  .marker:hover .mk-ring{ stroke-opacity:1; }
+
+  .aoe{ pointer-events:none; stroke-width:1.5; }
+  .aoe.ice{ fill:var(--ice); fill-opacity:.5; stroke:var(--ice); stroke-opacity:.85; }
+  .aoe.lightning{ fill:var(--lightning); fill-opacity:.5; stroke:var(--lightning); stroke-opacity:.85; }
+  .aoe.fire{ fill:var(--fire); fill-opacity:.5; stroke:var(--fire); stroke-opacity:.85; }
+  .aoe.boss-line{ fill:#eaf0ff; fill-opacity:.32; stroke:#eaf0ff; stroke-opacity:.9; }
+
+  .hint{
+    text-align:center;
+    color:var(--text-faint);
+    font-size:12.5px;
+    margin-top:6px;
+    min-height:1.2em;
+  }
+
+  /* ---- side panel ---- */
+  .panel{ padding:16px; }
+  .panel h2{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:1.4px;
+    color:var(--text-dim);
+    margin:0 0 12px;
+    font-weight:600;
+  }
+  .rows{ display:flex; flex-direction:column; gap:9px; }
+  .row{
+    display:grid;
+    grid-template-columns:44px 1fr;
+    align-items:center;
+    gap:10px;
+  }
+  .row .pos{
+    font-weight:700;
+    font-size:14px;
+    color:var(--text);
+    letter-spacing:.3px;
+  }
+  .row .pos small{ display:block; font-weight:500; color:var(--text-faint); font-size:10.5px; letter-spacing:.4px;}
+  .choices{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .choice{
+    appearance:none;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text-dim);
+    padding:9px 6px;
+    border-radius:9px;
+    font-size:12.5px;
+    font-weight:600;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    transition:transform .05s ease, border-color .12s ease, background .12s ease, color .12s ease;
+    user-select:none;
+  }
+  .choice:hover{ border-color:var(--floor-edge); color:var(--text); }
+  .choice:active{ transform:translateY(1px); }
+  .choice.dim{ opacity:.5; }                       /* an element is chosen for this add; fade the rest */
+  .choice.dim:hover{ opacity:1; }
+  .choice .cdot{ width:10px;height:10px;border-radius:50%; }
+  .choice[data-el="ice"] .cdot{ background:var(--ice); box-shadow:0 0 8px var(--ice); }
+  .choice[data-el="lightning"] .cdot{ background:var(--lightning); box-shadow:0 0 8px var(--lightning); }
+  .choice[data-el="fire"] .cdot{ background:var(--fire); box-shadow:0 0 8px var(--fire); }
+  .choice.active{ color:#0c0f16; }
+  .choice.active[data-el="ice"]{ background:var(--ice); border-color:var(--ice); }
+  .choice.active[data-el="lightning"]{ background:var(--lightning); border-color:var(--lightning); color:#fff;}
+  .choice.active[data-el="fire"]{ background:var(--fire); border-color:var(--fire); color:#fff;}
+  .choice.active .cdot{ background:#0c0f16 !important; box-shadow:none;}
+  .choice.active[data-el="lightning"] .cdot,
+  .choice.active[data-el="fire"] .cdot{ background:#fff !important;}
+
+  .divider{ height:1px; background:var(--line-soft); margin:16px 0; }
+
+  .toolbar{ display:flex; gap:10px; flex-wrap:wrap; }
+  .btn{
+    appearance:none;
+    border:1px solid var(--line);
+    background:var(--panel-2);
+    color:var(--text);
+    padding:10px 14px;
+    border-radius:10px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    flex:1 1 auto;
+    justify-content:center;
+  }
+  .btn:hover{ border-color:var(--floor-edge); }
+  .btn.primary{ background:#233150; border-color:#31456e; }
+  .btn.primary:hover{ background:#294067; }
+  .btn.ghost{ background:transparent; }
+  .btn[disabled]{ opacity:.4; cursor:not-allowed; }
+
+  .toggle{
+    display:flex; align-items:center; gap:10px;
+    font-size:13px; color:var(--text-dim);
+    background:var(--panel-2); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; cursor:pointer; user-select:none;
+    flex:1 1 auto;
+  }
+  .toggle input{ accent-color:#4d7ad6; width:16px;height:16px; }
+
+  details.tune{ margin-top:14px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); }
+  details.tune > summary{
+    cursor:pointer; padding:11px 13px; font-size:12.5px; color:var(--text-dim);
+    font-weight:600; letter-spacing:.3px; list-style:none;
+  }
+  details.tune > summary::-webkit-details-marker{ display:none; }
+  details.tune > summary::before{ content:"▸ "; color:var(--text-faint); }
+  details.tune[open] > summary::before{ content:"▾ "; }
+  .tune-body{ padding:4px 13px 14px; display:flex; flex-direction:column; gap:12px; }
+  .slider{ display:grid; grid-template-columns:1fr auto; gap:4px 10px; align-items:center; }
+  .slider label{ font-size:12px; color:var(--text-dim); }
+  .slider output{ font-size:12px; color:var(--text); font-variant-numeric:tabular-nums; }
+  .slider input[type=range]{ grid-column:1 / -1; width:100%; accent-color:#4d7ad6; }
+
+  .legend{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+  .legend .lg{ display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--text-dim); }
+  .legend .lg b{ color:var(--text); font-weight:600; }
+  .legend .sw{ width:16px;height:16px;border-radius:4px; flex:0 0 auto; }
+
+  /* ---- on-arena element buttons ---- */
+  .ebtn{ cursor:pointer; transition:opacity .12s ease; }
+  .ebtn:hover{ filter:brightness(1.3); }
+  .ebtn.dim{ opacity:.4; }                         /* an element is chosen for this add; fade the rest */
+  .ebtn.dim:hover{ opacity:1; filter:brightness(1.3); }
+  .ebtn:focus{ outline:none; }
+  .ebtn:focus-visible .ebtn-bg{ stroke:#ffffff; stroke-opacity:1; }
+
+  /* sequential-mode single markers */
+  .smarker{ cursor:pointer; }
+  .smarker:hover{ filter:brightness(1.15); }
+  .smarker:hover .smarker-bg{ stroke:#ffffff; stroke-opacity:1; }
+  .smarker:focus{ outline:none; }
+  .smarker:focus-visible .smarker-bg{ stroke:#ffffff; stroke-opacity:1; }
+
+  /* input-method toggle */
+  .input-toggle{ display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .input-toggle .it-label{ font-size:11px; text-transform:uppercase; letter-spacing:1.4px; color:var(--text-dim); font-weight:600; }
+  .seg{ display:flex; background:var(--panel-2); border:1px solid var(--line); border-radius:9px; padding:3px; gap:3px; flex:1 1 auto; }
+  .seg-btn{ appearance:none; border:0; background:transparent; color:var(--text-dim); font-size:12.5px; font-weight:600;
+    padding:7px 10px; border-radius:7px; cursor:pointer; flex:1 1 0; }
+  .seg-btn:hover{ color:var(--text); }
+  .seg-btn.active{ background:#233150; color:#fff; }
+  .poslabel{ pointer-events:none; user-select:none; }
+
+  /* ---- boss control ---- */
+  .boss-choices{ display:flex; flex-wrap:wrap; gap:6px; }
+  .bosschoice{
+    appearance:none; border:1px solid var(--line); background:var(--panel-2); color:var(--text-dim);
+    padding:9px 11px; border-radius:9px; font-size:12.5px; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:7px; flex:1 1 auto; justify-content:center;
+  }
+  .bosschoice:hover{ border-color:var(--floor-edge); color:var(--text); }
+  .bosschoice.active{ background:#233150; border-color:#3a5488; color:#fff; }
+  .bosschoice .tridot{ display:inline-flex; gap:2px; }
+  .bosschoice .tridot i{ width:8px;height:8px;border-radius:50%; display:block; }
+
+  /* ---- per-element mini diagrams ---- */
+  .minis{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:16px;
+    margin-top:20px;
+  }
+  @media (max-width:760px){ .minis{ grid-template-columns:1fr; } }
+  .mini{ padding:12px; }
+  .mini-head{ display:flex; align-items:center; gap:8px; font-size:14px; margin-bottom:8px; }
+  .mini-head b{ font-weight:700; letter-spacing:.3px; }
+  .mini-head .mdot{ width:11px;height:11px;border-radius:50%; flex:0 0 auto; }
+  .mini-head .mcount{
+    margin-left:auto; font-size:12px; color:var(--text-dim); font-variant-numeric:tabular-nums;
+    background:var(--panel-2); border:1px solid var(--line); border-radius:999px; padding:2px 9px;
+  }
+  .mini-head .mcount.done{ color:var(--ok); border-color:rgba(67,209,122,.45); }
+  .mini-head .mcount.over{ color:var(--bad); border-color:rgba(255,90,106,.45); }
+  .mini-head .mstep{ width:20px; height:20px; border-radius:50%; flex:0 0 auto;
+    background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+    font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .mini-head .mline{ font-size:11px; font-weight:700; color:#dbe3f5;
+    background:rgba(234,240,255,.12); border:1px solid rgba(234,240,255,.28); border-radius:6px; padding:1px 6px; }
+  .section-note{ margin:-6px 0 10px; color:var(--text-faint); font-size:11.5px; }
+  .mini-svg{ width:100%; height:auto; display:block; }
+  .mini-note{ text-align:center; color:var(--text-faint); font-size:11.5px; margin-top:6px; min-height:1.15em; }
+  .marker.static{ cursor:default; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="title">
+      <h1>Element AOE Planner</h1>
+      <p>Six adds sit on a hexagon (N · NE · SE · S · SW · NW). Assign the element you see at each position — the order is always <b>2 ice · 2 lightning · 2 fire</b>. Each element gets its own diagram below, filling in as soon as you place that element's adds.</p>
+    </div>
+    <div class="counters" id="counters"></div>
+  </header>
+
+  <div class="warnbar" id="warnbar" hidden></div>
+
+  <div class="layout">
+    <!-- Arena -->
+    <div class="card arena-card">
+      <div class="arena-wrap">
+        <svg class="arena" id="svg" viewBox="0 0 660 660" aria-label="Arena"></svg>
+      </div>
+      <div class="hint" id="hint">Click the locations in order — the last two auto-fill.</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card panel">
+      <div class="input-toggle">
+        <span class="it-label">Input</span>
+        <div class="seg" id="inputSeg">
+          <button class="seg-btn" data-mode="buttons">Element buttons</button>
+          <button class="seg-btn active" data-mode="sequence">In order</button>
+        </div>
+      </div>
+
+      <h2>Boss (centre)</h2>
+      <div class="boss-choices" id="bossChoices"></div>
+
+      <h2 style="margin-top:16px;">Telegraph order</h2>
+      <p class="section-note">The order the boss shows the elements — lines fire N → SE → SW.</p>
+      <div class="rows" id="orderRows"></div>
+
+      <div class="divider"></div>
+
+      <div class="toolbar">
+        <label class="toggle" title="Fill in positions the rules make certain: 2 of each element, no two neighbours the same, and exactly one ice at N/S.">
+          <input type="checkbox" id="autofillToggle" checked> Autofill
+        </label>
+        <label class="toggle" title="Optional: overlay all three elements together on the main board. The per-element diagrams below are usually easier to read.">
+          <input type="checkbox" id="showAoe"> Overlay all on main board
+        </label>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- per-element diagrams: one element each, populated live -->
+  <section class="minis" id="minis"></section>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- model ---------- */
+const ELEMENTS = {
+  ice:       { name:"Ice",       color:"#3fd8ff", shape:"cross"  },
+  lightning: { name:"Lightning", color:"#a95cff", shape:"xcones" },
+  fire:      { name:"Fire",      color:"#ff4646", shape:"circle" },
+};
+const EL_KEYS = ["ice","lightning","fire"];
+
+// Clockwise from the top. Compass degrees: 0 = up, increasing clockwise.
+const POSITIONS = [
+  { id:"N",  label:"N",  sub:"top",    deg:0   },
+  { id:"NE", label:"NE", sub:"upper R",deg:60  },
+  { id:"SE", label:"SE", sub:"lower R",deg:120 },
+  { id:"S",  label:"S",  sub:"bottom", deg:180 },
+  { id:"SW", label:"SW", sub:"lower L",deg:240 },
+  { id:"NW", label:"NW", sub:"upper L",deg:300 },
+];
+
+const GEO = { cx:330, cy:330, arenaR:300, ringR:204 };   // arenaR = 25 m, ringR = 17 m (add distance) at 12 units/m
+
+// FFXIV waymarks — 8 points, 45° apart. Letters on cardinals, numbers on intercardinals.
+const WAYMARKS = [
+  { id:"A", deg:0,   color:"#f0504e" },   // N  (red)
+  { id:"2", deg:45,  color:"#f2c94c" },   // NE (yellow)
+  { id:"B", deg:90,  color:"#f2c94c" },   // E  (yellow)
+  { id:"3", deg:135, color:"#49b6ef" },   // SE (blue)
+  { id:"C", deg:180, color:"#49b6ef" },   // S  (blue)
+  { id:"4", deg:225, color:"#b46be8" },   // SW (purple)
+  { id:"D", deg:270, color:"#b46be8" },   // W  (purple)
+  { id:"1", deg:315, color:"#f0504e" },   // NW (red)
+];
+
+// Real-world scale: the arena is 25 m in radius and renders at GEO.arenaR units.
+const UNITS_PER_M = GEO.arenaR / 25;      // 12 render units per metre
+
+// AOE sizes in metres → render units.
+const SIZES_M = { fireR:18, iceLen:90, iceW:15, lightLen:60, bossLineW:10 };
+const DEFAULT_SIZES = Object.fromEntries(
+  Object.entries(SIZES_M).map(([k, m]) => [k, m * UNITS_PER_M])
+);
+
+// What the centre boss is doing. null = nothing; "elements" = mirrors the adds' ice/lightning/fire
+// from the centre; "line-N|line-SE|line-SW" = a line AOE aimed at that skull.
+const BOSS_OPTIONS = [
+  { v:"",         label:"None" },
+  { v:"elements", label:"Elements" },
+  { v:"lines",    label:"Lines" },
+];
+// Boss lines always fire in this fixed order; step i pairs with the i-th telegraphed element.
+const LINE_DIRS = [0, 120, 240];                       // N, SE, SW (compass degrees)
+const LINE_STEP_LABELS = ["N", "SE", "SW"];
+const DEFAULT_ORDER = ["ice", "lightning", "fire"];    // element telegraph order (→ N, SE, SW)
+
+const state = {
+  assign: Object.fromEntries(POSITIONS.map(p => [p.id, null])),
+  userSet: {},             // positions the user set explicitly (vs autofilled)
+  autofill: true,          // deduce forced positions from the rules
+  inputMode: "sequence",   // "sequence" = click locations in order; "buttons" = element buttons per add
+  showAoe: false,          // combined overlay on the main board (optional)
+  boss: null,              // boss action, see BOSS_OPTIONS
+  order: [...DEFAULT_ORDER],// telegraph order of the 3 elements (→ N, SE, SW)
+  orderTouched: false,     // has the user set the telegraph order? (controls highlighting)
+  sizes: { ...DEFAULT_SIZES },
+};
+
+/* ---------- geometry helpers ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+function polar(cx, cy, compassDeg, r){
+  const a = compassDeg * Math.PI / 180;
+  return { x: cx + r * Math.sin(a), y: cy - r * Math.cos(a) };
+}
+function el(tag, attrs){
+  const n = document.createElementNS(SVGNS, tag);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+/* ---------- AOE builders (return array of SVG nodes) ---------- */
+function buildAoe(element, ax, ay, s){
+  const g = [];
+  if(element === "fire"){
+    g.push(el("circle", { cx:ax, cy:ay, r:s.fireR, class:"aoe fire" }));
+  } else if(element === "ice"){
+    const L = s.iceLen, w = s.iceW;
+    g.push(el("rect", { x:ax - w/2, y:ay - L/2, width:w, height:L, class:"aoe ice" }));      // N-S
+    g.push(el("rect", { x:ax - L/2, y:ay - w/2, width:L, height:w, class:"aoe ice" }));      // E-W
+  } else if(element === "lightning"){
+    const len = s.lightLen, half = 22.5;
+    for(const dir of [45,135,225,315]){
+      const p1 = polar(ax, ay, dir - half, len);
+      const p2 = polar(ax, ay, dir + half, len);
+      const d = `M ${ax} ${ay} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} `
+              + `A ${len} ${len} 0 0 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+      g.push(el("path", { d, class:"aoe lightning" }));
+    }
+  }
+  return g;
+}
+
+// Small glyph inside each on-arena element button — mirrors that element's AOE shape.
+// Dimensions scale with the button radius r.
+function buildGlyph(k, x, y, color, r){
+  const g = el("g", { stroke:color, "stroke-width":r*0.16, "stroke-linecap":"round", fill:"none", "pointer-events":"none" });
+  if(k === "ice"){                       // "+"
+    const s = r * 0.44;
+    g.appendChild(el("line", { x1:x, y1:y-s, x2:x, y2:y+s }));
+    g.appendChild(el("line", { x1:x-s, y1:y, x2:x+s, y2:y }));
+  } else if(k === "lightning"){          // "x"
+    const d = r * 0.375;
+    g.appendChild(el("line", { x1:x-d, y1:y-d, x2:x+d, y2:y+d }));
+    g.appendChild(el("line", { x1:x-d, y1:y+d, x2:x+d, y2:y-d }));
+  } else {                               // fire: filled dot
+    g.appendChild(el("circle", { cx:x, cy:y, r:r*0.34, fill:color, stroke:"none" }));
+  }
+  return g;
+}
+
+// Boss line AOE: a rectangle THROUGH the centre along dirDeg (compass), extending `reach` both ways.
+function buildBossLine(cx, cy, dirDeg, reach, width){
+  const rad = dirDeg * Math.PI / 180;
+  const ux = Math.sin(rad),  uy = -Math.cos(rad);   // aim direction
+  const px = Math.cos(rad),  py =  Math.sin(rad);   // perpendicular
+  const hw = width / 2;
+  const pt = (dist, side) =>
+    `${(cx + ux*dist + px*hw*side).toFixed(2)} ${(cy + uy*dist + py*hw*side).toFixed(2)}`;
+  const d = `M ${pt(-reach,1)} L ${pt(reach,1)} L ${pt(reach,-1)} L ${pt(-reach,-1)} Z`;
+  return el("path", { d, class:"aoe boss-line" });
+}
+
+// Neutral diamond token marking the boss / arena centre.
+function drawBossToken(cx, cy){
+  const s = 12;
+  const g = el("g", { "pointer-events":"none" });
+  g.appendChild(el("path", { d:`M ${cx} ${cy-s} L ${cx+s} ${cy} L ${cx} ${cy+s} L ${cx-s} ${cy} Z`,
+    fill:"#161d2c", stroke:"#9fb0d0", "stroke-width":2 }));
+  g.appendChild(el("path", { d:`M ${cx} ${cy-s*0.46} L ${cx+s*0.46} ${cy} L ${cx} ${cy+s*0.46} L ${cx-s*0.46} ${cy} Z`,
+    fill:"#9fb0d0", "fill-opacity":.55 }));
+  return g;
+}
+
+// FFXIV waymarks at the add ring — letters are circles, numbers are squares. Reference diagrams only.
+function drawWaymarks(svgEl){
+  const { cx, cy, ringR } = GEO;
+  const R = ringR, r = 20;
+  const g = el("g", { class:"waymarks", "pointer-events":"none" });
+  for(const w of WAYMARKS){
+    const p = polar(cx, cy, w.deg, R);
+    if(/\d/.test(w.id)){                                       // numbers → square
+      g.appendChild(el("rect", { x:p.x - r, y:p.y - r, width:2*r, height:2*r, rx:3,
+        fill:w.color, "fill-opacity":.95, stroke:"#0c0f16", "stroke-width":2 }));
+    } else {                                                   // letters → circle
+      g.appendChild(el("circle", { cx:p.x, cy:p.y, r,
+        fill:w.color, "fill-opacity":.95, stroke:"#0c0f16", "stroke-width":2 }));
+    }
+    const t = el("text", { x:p.x, y:p.y, "text-anchor":"middle", "dominant-baseline":"central",
+      "font-size":22, "font-weight":800, "font-family":"inherit", fill:"#12151d" });
+    t.textContent = w.id;
+    g.appendChild(t);
+  }
+  svgEl.appendChild(g);
+}
+
+/* ---------- rendering ---------- */
+const svg = document.getElementById("svg");
+
+function counts(){
+  const c = { ice:0, lightning:0, fire:0 };
+  for(const id in state.assign){ const e = state.assign[id]; if(e) c[e]++; }
+  return c;
+}
+function assignedCount(){ return Object.values(state.assign).filter(Boolean).length; }
+function isComplete(){ return assignedCount() === POSITIONS.length; }
+
+// Draw one arena into `svgEl`.
+// opts: { key, filter:null|element, interactive:bool, showAoe:bool }
+//   filter = only draw this element's AOEs (and spotlight its markers); null = all.
+function drawArena(svgEl, opts){
+  const filter = opts.filter || null;
+  const interactive = !!opts.interactive;
+  const showAoe = !!opts.showAoe;
+  const key = opts.key || "main";
+  const gradId = "floorGrad_" + key;
+  const clipId = "arenaClip_" + key;
+
+  while(svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
+  const { cx, cy, arenaR, ringR } = GEO;
+
+  // defs: floor gradient + arena clip (unique ids per diagram)
+  const defs = el("defs", {});
+  defs.innerHTML =
+    `<radialGradient id="${gradId}" cx="50%" cy="42%" r="62%">
+       <stop offset="0%" stop-color="#1d2740"/>
+       <stop offset="70%" stop-color="#161d2c"/>
+       <stop offset="100%" stop-color="#0f1421"/>
+     </radialGradient>
+     <clipPath id="${clipId}"><circle cx="${cx}" cy="${cy}" r="${arenaR}"/></clipPath>`;
+  svgEl.appendChild(defs);
+
+  // floor
+  svgEl.appendChild(el("circle", { cx, cy, r:arenaR, fill:`url(#${gradId})`, stroke:"#33415f", "stroke-width":2 }));
+
+  // orientation guides (cardinal + intercardinal), faint
+  const guide = el("g", { stroke:"#26324a", "stroke-width":1 });
+  for(const deg of [0,90,180,270]){
+    const a = polar(cx,cy,deg,arenaR);
+    guide.appendChild(el("line", { x1:cx, y1:cy, x2:a.x, y2:a.y, "stroke-opacity":.35 }));
+  }
+  const inter = el("g", { stroke:"#222d43", "stroke-width":1, "stroke-dasharray":"3 6" });
+  for(const deg of [45,135,225,315]){
+    const a = polar(cx,cy,deg,arenaR);
+    inter.appendChild(el("line", { x1:cx, y1:cy, x2:a.x, y2:a.y, "stroke-opacity":.5 }));
+  }
+  svgEl.appendChild(inter);
+  svgEl.appendChild(guide);
+
+  // compass labels
+  const compass = [ ["N",0],["E",90],["S",180],["W",270] ];
+  const cl = el("g", {});
+  for(const [t,deg] of compass){
+    const p = polar(cx,cy,deg,arenaR+22);
+    const txt = el("text", { x:p.x, y:p.y, "text-anchor":"middle", "dominant-baseline":"middle",
+      fill:"#4a577a", "font-size":13, "font-family":"inherit", "font-weight":700 });
+    txt.textContent = t;
+    cl.appendChild(txt);
+  }
+  svgEl.appendChild(cl);
+
+  // AOE layer (screen blend so overlaps brighten; clipped to the floor disc)
+  const aoeLayer = el("g", { style:"mix-blend-mode:screen", "clip-path":`url(#${clipId})` });
+  if(showAoe){
+    for(const p of POSITIONS){
+      const e = state.assign[p.id];
+      if(!e) continue;
+      if(filter && e !== filter) continue;
+      const pt = polar(cx, cy, p.deg, ringR);
+      for(const node of buildAoe(e, pt.x, pt.y, state.sizes)) aoeLayer.appendChild(node);
+    }
+    // boss AOE, cast from the centre
+    if(state.boss === "elements"){
+      for(const e of (filter ? [filter] : EL_KEYS)){
+        for(const node of buildAoe(e, cx, cy, state.sizes)) aoeLayer.appendChild(node);
+      }
+    } else if(state.boss === "lines"){
+      // per-element diagrams get their paired line; the main board shows all three
+      const dirs = (opts.lineDeg != null) ? [opts.lineDeg] : LINE_DIRS;
+      for(const dir of dirs) aoeLayer.appendChild(buildBossLine(cx, cy, dir, arenaR + 40, state.sizes.bossLineW));
+    }
+  }
+  svgEl.appendChild(aoeLayer);
+
+  // crisp arena edge on top of the AOE spill
+  svgEl.appendChild(el("circle", { cx, cy, r:arenaR, fill:"none", stroke:"#44557d", "stroke-width":2, "stroke-opacity":.9 }));
+
+  // boss / centre token, on top of the AOEs
+  svgEl.appendChild(drawBossToken(cx, cy));
+
+  if(interactive){
+    const layer = el("g", {});
+    if(state.inputMode === "sequence"){
+      // Sequential mode: click locations in the fixed order ice, ice, lightning, lightning, fire, fire.
+      for(const p of POSITIONS){
+        const c = polar(cx, cy, p.deg, ringR);
+        const e = state.assign[p.id];
+        const col = e ? ELEMENTS[e].color : "#6b789a";
+
+        const lbl = el("text", { x:c.x, y:c.y - 46, "text-anchor":"middle", "dominant-baseline":"middle",
+          class:"poslabel", "font-size":15, "font-weight":800, "font-family":"inherit",
+          fill: e ? ELEMENTS[e].color : "#8b97ad" });
+        lbl.textContent = p.label;
+        layer.appendChild(lbl);
+
+        const g = el("g", { class:"smarker", "data-pos":p.id, tabindex:0, role:"button",
+          "aria-label":`${p.label}${e ? ": "+ELEMENTS[e].name : ": empty"}` });
+        g.appendChild(el("circle", { class:"smarker-bg", cx:c.x, cy:c.y, r:30,
+          fill: e ? col : "#1b2231", stroke: col, "stroke-width": e?3:2, "stroke-opacity": e?1:.7 }));
+        if(e) g.appendChild(buildGlyph(e, c.x, c.y, "#0c0f16", 30));
+        const click = () => seqClick(p.id);
+        g.addEventListener("click", click);
+        g.addEventListener("keydown", (ev)=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); click(); } });
+        layer.appendChild(g);
+      }
+    } else {
+      // Button mode: upside-down triangle of element buttons — fire top-left, ice top-right, lightning bottom.
+      const r = 32;
+      const OFFSETS = { fire:{dx:-38,dy:-22}, ice:{dx:38,dy:-22}, lightning:{dx:0,dy:44} };
+      for(const p of POSITIONS){
+        const c = polar(cx, cy, p.deg, ringR);
+        const cur = state.assign[p.id];
+
+        const lbl = el("text", { x:c.x, y:c.y - 70, "text-anchor":"middle", "dominant-baseline":"middle",
+          class:"poslabel", "font-size":15, "font-weight":800, "font-family":"inherit",
+          fill: cur ? ELEMENTS[cur].color : "#8b97ad" });
+        lbl.textContent = p.label;
+        layer.appendChild(lbl);
+
+        EL_KEYS.forEach((k) => {
+          const off = OFFSETS[k];
+          const bx = c.x + off.dx, by = c.y + off.dy;
+          const active = cur === k;
+          const dim = cur && !active;                // fade unchosen options once this add is set
+          const col = ELEMENTS[k].color;
+          const b = el("g", { class:"ebtn" + (active ? " active" : "") + (dim ? " dim" : ""),
+            "data-pos":p.id, "data-el":k, tabindex:0, role:"button",
+            "aria-label":`${p.label}: ${ELEMENTS[k].name}${active ? " (selected)" : ""}` });
+          b.appendChild(el("circle", { class:"ebtn-bg", cx:bx, cy:by, r,
+            fill: active ? col : "#1b2231", stroke: col, "stroke-width":2.5, "stroke-opacity": active ? 1 : .8 }));
+          b.appendChild(buildGlyph(k, bx, by, active ? "#0c0f16" : col, r));
+          const pick = () => setAssign(p.id, active ? null : k);   // click the selected one again to clear
+          b.addEventListener("click", pick);
+          b.addEventListener("keydown", (ev)=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); pick(); } });
+          layer.appendChild(b);
+        });
+      }
+    }
+    svgEl.appendChild(layer);
+  } else {
+    // Non-interactive display markers (per-element minis): coloured state discs.
+    const mk = el("g", {});
+    for(const p of POSITIONS){
+      const pt = polar(cx, cy, p.deg, ringR);
+      const e = state.assign[p.id];
+      const color = e ? ELEMENTS[e].color : "#6b789a";
+      const dim = filter ? (e !== filter) : false;   // fade the adds that aren't this element
+
+      const g = el("g", { class:"marker static", "data-id":p.id });
+      if(dim) g.setAttribute("opacity", 0.26);
+
+      g.appendChild(el("circle", { class:"mk-ring", cx:pt.x, cy:pt.y, r:26,
+        fill:"rgba(255,255,255,0.03)",
+        stroke:color, "stroke-width": e?3:2, "stroke-opacity": e?.9:.55 }));
+      g.appendChild(el("circle", { cx:pt.x, cy:pt.y, r:16,
+        fill: e ? color : "#222c40", "fill-opacity": e?.95:1,
+        stroke:"#0c0f16", "stroke-width":2 }));
+      const t = el("text", { x:pt.x, y:pt.y, "text-anchor":"middle", "dominant-baseline":"central",
+        "font-size":12, "font-weight":800, "font-family":"inherit",
+        fill: e ? "#0c0f16" : "#aeb9d1", "pointer-events":"none" });
+      t.textContent = p.label;
+      g.appendChild(t);
+      mk.appendChild(g);
+    }
+    svgEl.appendChild(mk);
+  }
+
+  if(!interactive) drawWaymarks(svgEl);   // reference diagrams only — omitted on the input board
+}
+
+function renderMain(){
+  drawArena(svg, { key:"main", filter:null, interactive:true, showAoe: state.showAoe });
+}
+
+/* per-element mini diagrams */
+const miniSvgs = {};
+const miniCards = {};
+function buildMinisScaffold(){
+  const wrap = document.getElementById("minis");
+  wrap.innerHTML = "";
+  for(const k of EL_KEYS){
+    const card = document.createElement("div");
+    card.className = "mini card";
+    card.innerHTML =
+      `<div class="mini-head">
+         <span class="mstep" id="mstep_${k}"></span>
+         <span class="mdot" style="background:${ELEMENTS[k].color};box-shadow:0 0 8px ${ELEMENTS[k].color}"></span>
+         <b style="color:${ELEMENTS[k].color}">${ELEMENTS[k].name}</b>
+         <span class="mline" id="mline_${k}"></span>
+         <span class="mcount" id="mc_${k}">0/2</span>
+       </div>
+       <div class="arena-wrap"><svg class="arena mini-svg" id="svg_${k}" viewBox="0 0 660 660" aria-label="${ELEMENTS[k].name} AOEs"></svg></div>
+       <div class="mini-note" id="note_${k}"></div>`;
+    wrap.appendChild(card);
+    miniSvgs[k] = card.querySelector("svg");
+    miniCards[k] = card;
+  }
+}
+
+function renderMinis(){
+  const c = counts();
+  const minisWrap = document.getElementById("minis");
+  // Once the telegraph order is set, pair one line per step; otherwise show all 3 lines in each diagram.
+  const paired = state.boss === "lines" && state.orderTouched;
+  state.order.forEach((k, i) => {
+    minisWrap.appendChild(miniCards[k]);            // arrange the diagrams in telegraph order
+    const mstep = document.getElementById("mstep_"+k);
+    mstep.textContent = state.orderTouched ? (i + 1) : "";
+    mstep.style.display = state.orderTouched ? "" : "none";
+    const mline = document.getElementById("mline_"+k);
+    mline.textContent = paired ? ("→ " + LINE_STEP_LABELS[i]) : "";
+    mline.style.display = paired ? "" : "none";
+    const n = c[k];
+    const mc = document.getElementById("mc_"+k);
+    mc.textContent = n + "/2";
+    mc.className = "mcount" + (n===2?" done":"") + (n>2?" over":"");
+    document.getElementById("note_"+k).textContent =
+      n===0 ? `Waiting for ${ELEMENTS[k].name.toLowerCase()} adds…` : "";
+    drawArena(miniSvgs[k], { key:k, filter:k, interactive:false, showAoe:true, lineDeg: paired ? LINE_DIRS[i] : null });
+  });
+}
+
+function renderArenas(){ renderMain(); renderMinis(); }
+
+function renderCounters(){
+  const c = counts();
+  const wrap = document.getElementById("counters");
+  wrap.innerHTML = "";
+  for(const k of EL_KEYS){
+    const n = c[k];
+    const div = document.createElement("div");
+    div.className = "counter" + (n===2?" done":"") + (n>2?" over":"");
+    div.innerHTML = `<span class="dot" style="color:${ELEMENTS[k].color};background:${ELEMENTS[k].color}"></span>`
+      + `<span>${ELEMENTS[k].name}</span><span class="num">${n}/2</span>`;
+    wrap.appendChild(div);
+  }
+}
+
+function renderBoss(){
+  const wrap = document.getElementById("bossChoices");
+  wrap.innerHTML = "";
+  for(const o of BOSS_OPTIONS){
+    const active = (state.boss || "") === o.v;
+    const b = document.createElement("button");
+    b.className = "bosschoice" + (active ? " active" : "");
+    b.dataset.boss = o.v;
+    if(o.v === "elements"){
+      b.innerHTML = `<span class="tridot"><i style="background:${ELEMENTS.ice.color}"></i>`
+        + `<i style="background:${ELEMENTS.lightning.color}"></i><i style="background:${ELEMENTS.fire.color}"></i></span>${o.label}`;
+    } else {
+      b.textContent = o.label;
+    }
+    wrap.appendChild(b);
+  }
+  wrap.querySelectorAll(".bosschoice").forEach(b=>{
+    b.addEventListener("click", ()=> setBoss(b.dataset.boss));
+  });
+}
+
+function setBoss(v){
+  state.boss = v || null;
+  renderBoss();
+  renderArenas();
+}
+
+function renderOrder(){
+  const wrap = document.getElementById("orderRows");
+  wrap.innerHTML = "";
+  state.order.forEach((cur, i) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const choices = EL_KEYS.map(k =>
+      `<button class="choice${state.orderTouched && cur===k?" active":""}" data-slot="${i}" data-el="${k}">
+         <span class="cdot"></span>${ELEMENTS[k].name}
+       </button>`).join("");
+    row.innerHTML = `<div class="pos">${i+1}<small>→ ${LINE_STEP_LABELS[i]}</small></div>
+                     <div class="choices">${choices}</div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll(".choice").forEach(b=>{
+    b.addEventListener("click", ()=> setOrderSlot(+b.getAttribute("data-slot"), b.getAttribute("data-el")));
+  });
+}
+
+// Set slot i to element e, swapping with whichever slot currently holds e (keeps it a permutation).
+function setOrderSlot(i, e){
+  state.boss = "lines";                 // choosing a telegraph order implies the lines mechanic
+  state.orderTouched = true;
+  if(state.order[i] !== e){
+    const j = state.order.indexOf(e);
+    state.order[j] = state.order[i];
+    state.order[i] = e;
+  }
+  syncAll();
+}
+
+/* ---------- state mutations ---------- */
+function setAssign(posId, element){
+  if(element){ state.userSet[posId] = true; state.assign[posId] = element; }
+  else { delete state.userSet[posId]; state.assign[posId] = null; }
+  recomputeAutofill();
+  syncAll();
+}
+
+/* ---------- placement rules ---------- */
+// Adjacency around the hexagon (6-cycle) and the two opposite poles.
+const HEX_EDGES = [["N","NE"],["NE","SE"],["SE","S"],["S","SW"],["SW","NW"],["NW","N"]];
+const POLES = ["N","S"];
+
+// A full 2·2·2 board is valid when: exactly one ice sits at N/S, and no two neighbours match.
+function satisfiesRules(a){
+  if(POLES.filter(p => a[p] === "ice").length !== 1) return false;   // rule 1
+  for(const [x,y] of HEX_EDGES) if(a[x] === a[y]) return false;       // rule 2
+  return true;
+}
+
+function combos(arr, k){
+  const res = [];
+  (function rec(start, cur){
+    if(cur.length === k){ res.push(cur.slice()); return; }
+    for(let i = start; i < arr.length; i++){ cur.push(arr[i]); rec(i+1, cur); cur.pop(); }
+  })(0, []);
+  return res;
+}
+
+// Every full 2·2·2 board that matches the user's picks and obeys both rules.
+function allValidSolutions(){
+  const ids = POSITIONS.map(p => p.id);
+  const idx = [0,1,2,3,4,5];
+  const sols = [];
+  for(const ice of combos(idx, 2)){
+    const rem = idx.filter(i => !ice.includes(i));
+    for(const ltn of combos(rem, 2)){
+      const a = {};
+      ice.forEach(i => a[ids[i]] = "ice");
+      ltn.forEach(i => a[ids[i]] = "lightning");
+      rem.filter(i => !ltn.includes(i)).forEach(i => a[ids[i]] = "fire");
+      let ok = true;
+      for(const id of ids){ if(state.userSet[id] && state.assign[id] !== a[id]){ ok = false; break; } }
+      if(ok && satisfiesRules(a)) sols.push(a);
+    }
+  }
+  return sols;
+}
+
+// Autofill is derived, never persistent: clear anything the user didn't set, then fill only the
+// positions that are identical across every valid solution (i.e. forced by the rules).
+function recomputeAutofill(){
+  for(const p of POSITIONS) if(!state.userSet[p.id]) state.assign[p.id] = null;
+  if(!state.autofill) return;
+  const sols = allValidSolutions();
+  if(sols.length === 0) return;                 // contradictory input — nothing is certain
+  for(const p of POSITIONS){
+    if(state.assign[p.id]) continue;
+    const val = sols[0][p.id];
+    if(sols.every(s => s[p.id] === val)) state.assign[p.id] = val;
+  }
+}
+
+// Human-readable rule violations for the current (possibly partial) board.
+function ruleViolations(){
+  const a = state.assign;
+  const msgs = [];
+  for(const [x,y] of HEX_EDGES){
+    if(a[x] && a[y] && a[x] === a[y])
+      msgs.push(`${x} & ${y} are both ${ELEMENTS[a[x]].name} — the same element can't be next to itself.`);
+  }
+  const iceAtPoles = POLES.filter(p => a[p] === "ice").length;
+  const polesSet = POLES.filter(p => a[p]).length;
+  const iceOffPoles = POSITIONS.filter(p => a[p.id] === "ice" && !POLES.includes(p.id)).length;
+  if(iceAtPoles >= 2)
+    msgs.push("N and S are both ice — exactly one of N / S must be ice.");
+  else if(polesSet === 2 && iceAtPoles === 0)
+    msgs.push("Neither N nor S is ice — exactly one of N / S must be ice.");
+  else if(iceOffPoles >= 2)
+    msgs.push("Both ice are off the N–S line — one ice must be at N or S.");
+  if(msgs.length === 0 && POSITIONS.some(p => a[p.id]) && allValidSolutions().length === 0)
+    msgs.push("This arrangement can't be completed under the rules (2·2·2, adjacency, N/S ice).");
+  return msgs;
+}
+
+function renderWarnings(){
+  const bar = document.getElementById("warnbar");
+  const msgs = ruleViolations();
+  if(msgs.length === 0){ bar.hidden = true; bar.innerHTML = ""; return; }
+  bar.hidden = false;
+  bar.innerHTML = `<b>⚠ Rule check</b><ul>${msgs.map(m => `<li>${m}</li>`).join("")}</ul>`;
+}
+
+// Sequential input: elements always fall in the order ice, ice, lightning, lightning, fire, fire.
+function nextSeqElement(){
+  const c = counts();
+  if(c.ice < 2) return "ice";
+  if(c.lightning < 2) return "lightning";
+  if(c.fire < 2) return "fire";
+  return null;
+}
+function seqClick(posId){
+  if(state.assign[posId]) setAssign(posId, null);        // click a filled spot to clear / correct it
+  else { const nx = nextSeqElement(); if(nx) setAssign(posId, nx); }
+}
+
+function syncAll(){
+  document.getElementById("showAoe").checked = state.showAoe;
+  document.getElementById("autofillToggle").checked = state.autofill;
+  updateInputToggle();
+  updateHint();
+  renderWarnings();
+  renderCounters();
+  renderBoss();
+  renderOrder();
+  renderArenas();
+}
+
+function updateHint(){
+  const hint = document.getElementById("hint");
+  const left = POSITIONS.length - assignedCount();
+  if(left > 0){
+    if(state.inputMode === "sequence"){
+      const nx = nextSeqElement();
+      hint.textContent = `Click the locations in order — next: ${nx ? ELEMENTS[nx].name : "—"}. ${left} left (last 2 auto-fill).`;
+    } else {
+      hint.textContent = `Tap an element button on each add — ${left} left. (Tap the selected one again to clear.)`;
+    }
+  } else {
+    const c = counts();
+    hint.textContent = (c.ice===2 && c.lightning===2 && c.fire===2)
+      ? "All set — read each element in its own diagram below. Dark floor = safe."
+      : "All six set, but the mix isn't 2 · 2 · 2 — double-check the counters above.";
+  }
+}
+
+/* ---------- controls ---------- */
+function updateInputToggle(){
+  document.querySelectorAll("#inputSeg .seg-btn").forEach(b=>
+    b.classList.toggle("active", b.dataset.mode === state.inputMode));
+}
+function setInputMode(mode){
+  if(mode === state.inputMode) return;
+  state.inputMode = mode;
+  updateInputToggle();
+  updateHint();
+  renderMain();
+}
+document.querySelectorAll("#inputSeg .seg-btn").forEach(b=>
+  b.addEventListener("click", ()=> setInputMode(b.dataset.mode)));
+
+document.getElementById("showAoe").addEventListener("change",(e)=>{
+  state.showAoe = e.target.checked;
+  renderMain();
+});
+document.getElementById("autofillToggle").addEventListener("change",(e)=>{
+  state.autofill = e.target.checked;
+  recomputeAutofill();
+  syncAll();
+});
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  for(const id in state.assign) state.assign[id] = null;
+  state.userSet = {};
+  state.showAoe = false;
+  state.boss = null;
+  state.order = [...DEFAULT_ORDER];
+  state.orderTouched = false;
+  state.sizes = { ...DEFAULT_SIZES };
+  syncAll();
+});
+
+/* ---------- boot ---------- */
+buildMinisScaffold();
+syncAll();
+</script>
+</body>
+</html>
