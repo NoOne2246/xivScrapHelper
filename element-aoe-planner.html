@@ -390,14 +390,14 @@ const GEO = { cx:330, cy:330, arenaR:300, ringR:204 };   // arenaR = 25 m, ringR
 
 // FFXIV waymarks — 8 points, 45° apart. Letters on cardinals, numbers on intercardinals.
 const WAYMARKS = [
-  { id:"A", deg:0,   color:"#f0504e" },   // N  (red)
-  { id:"2", deg:45,  color:"#f2c94c" },   // NE (yellow)
-  { id:"B", deg:90,  color:"#f2c94c" },   // E  (yellow)
-  { id:"3", deg:135, color:"#49b6ef" },   // SE (blue)
-  { id:"C", deg:180, color:"#49b6ef" },   // S  (blue)
-  { id:"4", deg:225, color:"#b46be8" },   // SW (purple)
-  { id:"D", deg:270, color:"#b46be8" },   // W  (purple)
-  { id:"1", deg:315, color:"#f0504e" },   // NW (red)
+  { id:"A", x:330, y:200,  color:"#f0504e" },   // N  (red)
+  { id:"2", x:460, y:155.358,  color:"#f2c94c" },   // NE (yellow)
+  { id:"B", x:521.75, y:330,  color:"#f2c94c" },   // E  (yellow)
+  { id:"3", x:460, y:504.655,  color:"#49b6ef" },   // SE (blue)
+  { id:"C", x:330, y:460,  color:"#49b6ef" },   // S  (blue)
+  { id:"4", x:200, y:504.655,  color:"#b46be8" },   // SW (purple)
+  { id:"D", x:138.12, y:330,  color:"#b46be8" },   // W  (purple)
+  { id:"1", x:200, y:155.358,  color:"#f0504e" },   // NW (red)
 ];
 
 // Real-world scale: the arena is 25 m in radius and renders at GEO.arenaR units.
@@ -510,19 +510,17 @@ function drawBossToken(cx, cy){
 
 // FFXIV waymarks at the add ring — letters are circles, numbers are squares. Reference diagrams only.
 function drawWaymarks(svgEl){
-  const { cx, cy, ringR } = GEO;
-  const R = ringR, r = 20;
+  const r = 20;
   const g = el("g", { class:"waymarks", "pointer-events":"none" });
   for(const w of WAYMARKS){
-    const p = polar(cx, cy, w.deg, R);
     if(/\d/.test(w.id)){                                       // numbers → square
-      g.appendChild(el("rect", { x:p.x - r, y:p.y - r, width:2*r, height:2*r, rx:3,
+      g.appendChild(el("rect", { x:w.x - r, y:w.y - r, width:2*r, height:2*r, rx:3,
         fill:w.color, "fill-opacity":.95, stroke:"#0c0f16", "stroke-width":2 }));
     } else {                                                   // letters → circle
-      g.appendChild(el("circle", { cx:p.x, cy:p.y, r,
+      g.appendChild(el("circle", { cx:w.x, cy:w.y, r,
         fill:w.color, "fill-opacity":.95, stroke:"#0c0f16", "stroke-width":2 }));
     }
-    const t = el("text", { x:p.x, y:p.y, "text-anchor":"middle", "dominant-baseline":"central",
+    const t = el("text", { x:w.x, y:w.y, "text-anchor":"middle", "dominant-baseline":"central",
       "font-size":22, "font-weight":800, "font-family":"inherit", fill:"#12151d" });
     t.textContent = w.id;
     g.appendChild(t);
